@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: maskan
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: LISTING_PRICE
+        value: 20000
+      - key: TELEGRAM_PUBLIC_LINK
+        value: https://t.me/maskan_uylar
+      - key: INSTAGRAM_PAGE_LINK
+        value: https://instagram.com/maskan_uz

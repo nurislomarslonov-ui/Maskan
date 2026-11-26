@@ -1,0 +1,8 @@
+{
+  "name": "maskan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Uy e’lonlari: egasi e’lon joylaydi, Telegram kanallarga avtomatik tarqaladi",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
