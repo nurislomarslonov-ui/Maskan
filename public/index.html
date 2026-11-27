@@ -1893,8 +1893,26 @@ async function addPhotos(files) {
 }
 
 function postStep3() {
+  const cardNum = (cfg.cardNumber || '4916990362781020').replace(/(\d{4})/g, '$1 ').trim();
+  const rawCard = (cfg.cardNumber || '4916990362781020').replace(/\s+/g, '');
   return `
     <div style="margin-bottom:16px">
+      <!-- Card Presentation Box -->
+      <div style="background:linear-gradient(135deg, #0F172A, #1E293B); color:#fff; padding:20px; border-radius:18px; margin-bottom:18px; box-shadow:0 12px 28px -6px rgba(15,23,42,.35); border:1px solid rgba(255,255,255,.1);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-size:.76rem; font-weight:700; color:#94A3B8; text-transform:uppercase; letter-spacing:.05em;">To‘lov qabul qiluvchi karta</span>
+          <span style="background:rgba(5,150,105,.28); color:#34D399; font-size:.74rem; font-weight:800; padding:3px 10px; border-radius:999px;">KARTA ORQALI</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; background:rgba(255,255,255,.07); padding:12px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.12);">
+          <b id="cardDigits" style="font-size:1.35rem; letter-spacing:.08em; font-family:monospace; user-select:all;">${cardNum}</b>
+          <button type="button" id="btnCopyCard" class="btn" style="min-height:36px; padding:0 14px; font-size:.82rem; background:#fff; color:#0F172A; border:0; border-radius:8px; font-weight:700;">Nusxalash</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:.9rem;">
+          <span style="color:#94A3B8;">E’lon narxi:</span>
+          <b style="font-size:1.25rem; color:#34D399;">${fmtN(cfg.price)} ${t('sum_cur')}</b>
+        </div>
+      </div>
+
       <span class="form-lbl">${t('pay_choose')}</span>
       <div class="pay-methods">
         <!-- Payme -->
@@ -1903,8 +1921,8 @@ function postStep3() {
             <input type="radio" name="payMethod" value="payme" ${selectedMethod === 'payme' ? 'checked' : ''}>
             <span class="pay-badge payme">PAYME</span>
             <div class="pay-info">
-              <b>Payme orqali to‘lov</b>
-              <small>Ilova yoki Payme veb-kabineti orqali to‘lash</small>
+              <b>Payme orqali to‘lash</b>
+              <small>${cardNum} kartasiga Payme ilovasida o‘tkazish</small>
             </div>
           </div>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
@@ -1916,35 +1934,17 @@ function postStep3() {
             <input type="radio" name="payMethod" value="click" ${selectedMethod === 'click' ? 'checked' : ''}>
             <span class="pay-badge click">CLICK</span>
             <div class="pay-info">
-              <b>Click Up orqali to‘lov</b>
-              <small>Click ilovasi yoki USSD orqali to‘lash</small>
-            </div>
-          </div>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-        </label>
-
-        <!-- Uzum -->
-        <label class="pay-card">
-          <div class="pay-card-left">
-            <input type="radio" name="payMethod" value="uzum" ${selectedMethod === 'uzum' ? 'checked' : ''}>
-            <span class="pay-badge uzum">UZUM</span>
-            <div class="pay-info">
-              <b>Uzum Bank</b>
-              <small>Uzum Bank ilovasi orqali to‘lash</small>
+              <b>Click orqali to‘lash</b>
+              <small>${cardNum} kartasiga Click ilovasida o‘tkazish</small>
             </div>
           </div>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         </label>
       </div>
 
-      <div class="pay-summary">
-        <span class="muted">${t('pay_total')}</span>
-        <b>${fmtN(cfg.price)} ${t('sum_cur')}</b>
-      </div>
-
-      <div class="pay-secure-note">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-        <span>${t('pay_note')}</span>
+      <div style="margin-top:14px; padding:12px 14px; border-radius:12px; background:var(--brand-soft); border:1px solid var(--brand-border); font-size:.86rem; color:var(--brand); display:flex; align-items:center; gap:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span>Kartaga to‘lov qilgach, quyidagi <b>"To‘lov qildim"</b> tugmasini bosing — e’loningiz darhol saytga va kanallarga joylanadi.</span>
       </div>
       <div class="err-box" id="stepErr"></div>
     </div>`;
@@ -2015,13 +2015,28 @@ function renderPost() {
   } else if (currentStep === 3) {
     foot.innerHTML = `
       <button class="btn" type="button" id="btnBack3">${t('back')}</button>
+      <button class="btn btn-soft" type="button" id="btnPayOpen">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span>Ilovada o‘tkazish</span>
+      </button>
       <button class="btn btn-primary" type="button" id="btnPaySubmit">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-        <span>${t('pay_btn')} · ${fmtN(cfg.price)} ${t('sum_cur')}</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>To‘lov qildim</span>
       </button>`;
     $('#btnBack3').onclick = () => { currentStep = 2; renderPost(); };
+    $('#btnPayOpen').onclick = onPayOpen;
     $('#btnPaySubmit').onclick = onPaySubmit;
     $$('input[name="payMethod"]').forEach(r => r.onchange = () => selectedMethod = r.value);
+
+    const cp = $('#btnCopyCard');
+    if (cp) {
+      cp.onclick = async () => {
+        const raw = (cfg.cardNumber || '4916990362781020').replace(/\s+/g, '');
+        try { await navigator.clipboard.writeText(raw); } catch {}
+        cp.textContent = 'Nusxalandi ✓';
+        setTimeout(() => cp.textContent = 'Nusxalash', 1500);
+      };
+    }
   } else if (currentStep === 4) {
     foot.innerHTML = `
       <button class="btn" type="button" id="btnViewAd">${t('view_listing')}</button>
@@ -2066,11 +2081,20 @@ function onNext2() {
   renderPost();
 }
 
-// Redirect directly to Payme / Click / Uzum checkout URL
+// Open Payme or Click app with prefilled card number
+async function onPayOpen() {
+  const raw = (cfg.cardNumber || '4916990362781020').replace(/\s+/g, '');
+  const url = selectedMethod === 'click'
+    ? `https://my.click.uz/clickp2p/${raw}`
+    : `https://payme.uz/fallback/transfer/${raw}?amount=${(cfg.price || 20000) * 100}`;
+  window.open(url, '_blank');
+}
+
+// Confirm payment and publish listing
 async function onPaySubmit() {
   const btn = $('#btnPaySubmit');
   btn.disabled = true;
-  btn.innerHTML = `<span>${t('pay_redirecting')}</span>`;
+  btn.innerHTML = `<span>Tekshirilmoqda...</span>`;
   setStepError('');
 
   try {
@@ -2079,21 +2103,15 @@ async function onPaySubmit() {
       createdAdId = res.id;
     }
 
-    const payRes = await api('/api/pay', { id: createdAdId, method: selectedMethod });
+    // Direct confirm / publish
+    await api('/api/confirm-pay', { id: createdAdId });
 
-    if (payRes.url) {
-      // Redirect to real Payme / Click checkout URL!
-      location.href = payRes.url;
-      return;
-    }
-
-    // Direct return fallback
     currentStep = 4;
     renderPost();
     loadListings();
   } catch (err) {
     btn.disabled = false;
-    btn.innerHTML = `<span>${t('pay_btn')} · ${fmtN(cfg.price)} ${t('sum_cur')}</span>`;
+    btn.innerHTML = `<span>To‘lov qildim</span>`;
     setStepError(t('e_net'));
   }
 }

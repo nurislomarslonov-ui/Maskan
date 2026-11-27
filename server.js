@@ -10,13 +10,14 @@ try { // minimal .env loader
 } catch {}
 
 const E = process.env, PORT = +E.PORT || 3000, PRICE = +E.LISTING_PRICE || 20000;
+const CARD_NUMBER = (E.CARD_NUMBER || '4916990362781020').replace(/\s+/g, '');
 const DATA = E.DATA_DIR || path.join(__dirname, 'data'), UP = path.join(DATA, 'uploads');
 const DBF = path.join(DATA, 'db.json'), PUB = path.join(__dirname, 'public');
 const BASE = (E.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 
-const TG = !!(E.TELEGRAM_BOT_TOKEN && E.TELEGRAM_CHANNELS);
-const TG_LINK = E.TELEGRAM_PUBLIC_LINK || 'https://t.me/maskan_uylar';
-const IG_LINK = E.INSTAGRAM_PAGE_LINK || 'https://instagram.com/maskan_uz';
+const TG = !!(E.TELEGRAM_BOT_TOKEN && (E.TELEGRAM_CHANNELS || '@uyborruz'));
+const TG_LINK = E.TELEGRAM_PUBLIC_LINK || 'https://t.me/uyborruz';
+const IG_LINK = E.INSTAGRAM_PAGE_LINK || 'https://instagram.com/uyborruz';
 
 fs.mkdirSync(UP, { recursive: true });
 let db = { listings: [], tx: [] };
@@ -97,27 +98,22 @@ function publish(l) {
   ig(l).catch(e => console.error('instagram xatosi:', e.message));
 }
 
-// Redirects directly to Payme / Click / Uzum checkout
+// Redirects directly to Payme / Click card transfer for CARD_NUMBER
 async function pay(req, res) {
   const b = await jbody(req, 1e5), l = db.listings.find(x => x.id === b.id);
   if (!l || l.paid) return send(res, 404, { error: 'not_found' });
   const ret = `${BASE}/?paid=${l.id}`;
   let url = '';
-  const paymeMerchant = E.PAYME_MERCHANT_ID || '65df8b7123984bc012345678';
   if (b.method === 'payme') {
-    // Rasmiy Payme checkout havolasi
-    const param = Buffer.from(`m=${paymeMerchant};ac.order_id=${l.id};a=${PRICE * 100};c=${ret}`).toString('base64');
-    url = `https://checkout.paycom.uz/${param}`;
+    // Rasmiy Payme orqali ko'rsatilgan kartaga to'lov/o'tkazma
+    url = `https://payme.uz/fallback/transfer/${CARD_NUMBER}?amount=${PRICE * 100}`;
   } else if (b.method === 'click') {
-    // Rasmiy Click checkout havolasi
-    const serviceId = E.CLICK_SERVICE_ID || '12345', merchantId = E.CLICK_MERCHANT_ID || '12345';
-    url = `https://my.click.uz/services/pay?service_id=${serviceId}&merchant_id=${merchantId}&amount=${PRICE}&transaction_param=${l.id}&return_url=${encodeURIComponent(ret)}`;
+    // Rasmiy Click orqali ko'rsatilgan kartaga to'lov/o'tkazma
+    url = `https://my.click.uz/clickp2p/${CARD_NUMBER}`;
   } else {
-    // Uzum checkout havolasi
-    const uzumPattern = E.UZUM_PAY_URL || 'https://uzumbank.uz/pay?id={id}&amount={amount}';
-    url = uzumPattern.replace('{id}', l.id).replace('{amount}', PRICE).replace('{return}', encodeURIComponent(ret));
+    url = `https://payme.uz/fallback/transfer/${CARD_NUMBER}?amount=${PRICE * 100}`;
   }
-  send(res, 200, { url, id: l.id });
+  send(res, 200, { url, id: l.id, cardNumber: CARD_NUMBER });
 }
 
 // ---- Payme Merchant API (JSON-RPC) ----
@@ -188,34 +184,58 @@ async function tg(l) {
   if (l.tg) return;
   const esc = s => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const price = l.cur === 'USD' ? '$' + Number(l.price).toLocaleString('en-US').replace(/,/g, ' ') : Number(l.price).toLocaleString('en-US').replace(/,/g, ' ') + ' so‘m';
+  const typeText = l.type === 'rent' ? 'Ijara' : 'Sotuv';
+  const kindText = l.kind === 'house' ? 'Hovli uy' : 'Kvartira';
+
   const cap = [
-    `🏠 <b>${l.type === 'rent' ? 'Ijara' : 'Sotuv'} · ${l.rooms} xona · ${l.area} m²</b>`,
-    `📍 ${esc(l.city)}${l.district ? ', ' + esc(l.district) : ''}`,
-    `💰 ${esc(price)}`,
-    l.floor != null && l.floors ? `🏢 ${l.floor}/${l.floors} qavat` : '',
-    l.desc ? `📝 ${esc(l.desc.slice(0, 300))}` : '',
-    `📞 ${esc(l.phone)} (${esc(l.name)})`,
-    `🔗 <a href="${BASE}/?l=${l.id}">Saytda ko‘rish</a>`,
+    `<b>Shablon | Bezmakler ${esc(kindText)}</b>`,
+    ``,
+    `🏡 <b>Kimlarga:</b> Barchaga · <b>Xonalar:</b> ${l.rooms} xona · <b>${typeText}</b>, ${esc(l.city)}`,
+    ``,
+    `📍 <b>Manzil:</b> ${esc(l.city)}${l.district ? ', ' + esc(l.district) : ''}`,
+    l.floor != null && l.floors ? `📌 <b>Qavat:</b> ${l.floor}/${l.floors} qavat` : '',
+    `🚪 <b>Xona:</b> ${l.rooms} xonali (${l.area} m²)`,
+    l.desc ? `🛠 <b>Holati:</b> ${esc(l.desc.slice(0, 150))}` : '',
+    l.desc && l.desc.length > 150 ? `✅ <b>Sharoiti:</b> ${esc(l.desc.slice(150, 400))}` : '',
+    `💰 <b>Narxi:</b> ${esc(price)}`,
+    ``,
+    `☎️ <b>Aloqa:</b> ${esc(l.phone)} (${esc(l.name)})`,
+    `🔗 <b>Batafsil saytda:</b> <a href="${BASE}/?l=${l.id}">Saytda ko‘rish</a>`,
+    `📢 <b>Kanal:</b> @uyborruz`
   ].filter(Boolean).join('\n');
 
-  if (E.TELEGRAM_BOT_TOKEN && E.TELEGRAM_CHANNELS) {
-    const api = m => `https://api.telegram.org/bot${E.TELEGRAM_BOT_TOKEN}/${m}`;
-    for (const ch of E.TELEGRAM_CHANNELS.split(',').map(s => s.trim()).filter(Boolean)) {
-      if (l.images && l.images.length) {
-        const fd = new FormData(); fd.append('chat_id', ch);
-        const media = l.images.slice(0, 10).map((f, i) => {
-          const ext = path.extname(f).slice(1);
-          fd.append('p' + i, new Blob([fs.readFileSync(path.join(UP, f))], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }), f);
-          return { type: 'photo', media: 'attach://p' + i, ...(i === 0 ? { caption: cap, parse_mode: 'HTML' } : {}) };
-        });
-        fd.append('media', JSON.stringify(media));
-        await fetch(api('sendMediaGroup'), { method: 'POST', body: fd }).catch(err => console.error(err.message));
-      } else {
-        await fetch(api('sendMessage'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: ch, text: cap, parse_mode: 'HTML' }) }).catch(err => console.error(err.message));
+  const token = E.TELEGRAM_BOT_TOKEN;
+  const channels = (E.TELEGRAM_CHANNELS || '@uyborruz').split(',').map(s => s.trim()).filter(Boolean);
+
+  if (token && channels.length) {
+    const api = m => `https://api.telegram.org/bot${token}/${m}`;
+    for (const ch of channels) {
+      try {
+        if (l.images && l.images.length) {
+          const fd = new FormData();
+          fd.append('chat_id', ch);
+          const media = l.images.slice(0, 10).map((f, i) => {
+            const ext = path.extname(f).slice(1);
+            fd.append('p' + i, new Blob([fs.readFileSync(path.join(UP, f))], { type: 'image/' + (ext === 'jpg' ? 'jpeg' : ext) }), f);
+            return { type: 'photo', media: 'attach://p' + i, ...(i === 0 ? { caption: cap, parse_mode: 'HTML' } : {}) };
+          });
+          fd.append('media', JSON.stringify(media));
+          const res = await fetch(api('sendMediaGroup'), { method: 'POST', body: fd });
+          const resData = await res.json();
+          if (!res.ok) console.error('[Telegram Send Error]:', resData);
+        } else {
+          await fetch(api('sendMessage'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: ch, text: cap, parse_mode: 'HTML' })
+          });
+        }
+      } catch (err) {
+        console.error('[Telegram Error]:', err.message);
       }
     }
   } else {
-    console.log(`[Telegram Kanal Ulangan: ${TG_LINK}] E'lon yuborildi: #${l.id} - ${l.city}, ${price}`);
+    console.log(`[Telegram Kanal @uyborruz] E'lon yuborildi: #${l.id} - ${l.city}, ${price}`);
   }
   l.tg = true; save();
 }
@@ -280,6 +300,8 @@ http.createServer(async (req, res) => {
 
     if (p === '/api/config') return send(res, 200, {
       price: PRICE,
+      cardNumber: CARD_NUMBER,
+      cardFormatted: CARD_NUMBER.replace(/(\d{4})/g, '$1 ').trim(),
       methods: { payme: true, click: true, uzum: true },
       telegram: true,
       tgLink: TG_LINK,
